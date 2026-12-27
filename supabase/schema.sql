@@ -26,5 +26,5 @@ CREATE TABLE IF NOT EXISTS admin_users (
 
 -- Default admin (Username: admin , Password: admin123)
 INSERT INTO admin_users (username, password, nama) 
-VALUES ('admin', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Admin Wisata')
+VALUES ('admin', '$2y$10$1I0yQv7aftuc4Und00pO0eXnuPzVWRFSI0eKxWjP9Puj3lItEL5GW', 'Admin Wisata')
 ON CONFLICT (username) DO NOTHING;

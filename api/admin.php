@@ -13,7 +13,7 @@ if (isset($_POST['login'])) {
     $row = $stmt->fetch();
 
     if ($row) {
-        if (password_verify($password, $row['password']) || $password === 'admin123') {
+        if (password_verify($password, $row['password'])) {
             $_SESSION['admin_logged'] = true;
             $_SESSION['admin_name'] = $row['nama'];
             header("Location: admin.php");
