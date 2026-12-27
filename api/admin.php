@@ -5,11 +5,14 @@ include 'koneksi.php';
 // Proses Login
 $error = '';
 if (isset($_POST['login'])) {
-    $username = mysqli_real_escape_string($conn, $_POST['username']);
+    $username = $_POST['username'];
     $password = $_POST['password'];
 
-    $result = mysqli_query($conn, "SELECT * FROM admin_users WHERE username = '$username'");
-    if ($row = mysqli_fetch_assoc($result)) {
+    $stmt = $pdo->prepare("SELECT * FROM admin_users WHERE username = :username");
+    $stmt->execute([':username' => $username]);
+    $row = $stmt->fetch();
+
+    if ($row) {
         if (password_verify($password, $row['password']) || $password === 'admin123') {
             $_SESSION['admin_logged'] = true;
             $_SESSION['admin_name'] = $row['nama'];
@@ -156,7 +159,8 @@ endif;
 // Handle Aksi Hapus
 if (isset($_GET['hapus'])) {
     $id = intval($_GET['hapus']);
-    mysqli_query($conn, "DELETE FROM pemesanan WHERE id = $id");
+    $stmt = $pdo->prepare("DELETE FROM pemesanan WHERE id = :id");
+    $stmt->execute([':id' => $id]);
     header("Location: admin.php");
     exit;
 }
@@ -164,7 +168,8 @@ if (isset($_GET['hapus'])) {
 // Handle Check-in Manual
 if (isset($_GET['checkin'])) {
     $id = intval($_GET['checkin']);
-    mysqli_query($conn, "UPDATE pemesanan SET status_checkin = 'Sudah Check-in', status_pembayaran = 'Lunas (Cash)' WHERE id = $id");
+    $stmt = $pdo->prepare("UPDATE pemesanan SET status_checkin = 'Sudah Check-in', status_pembayaran = 'Lunas (Cash)' WHERE id = :id");
+    $stmt->execute([':id' => $id]);
     header("Location: admin.php");
     exit;
 }
@@ -172,13 +177,13 @@ if (isset($_GET['checkin'])) {
 // Handle Update / Edit Data
 if (isset($_POST['update_booking'])) {
     $id = intval($_POST['id']);
-    $nama = mysqli_real_escape_string($conn, $_POST['nama']);
-    $telepon = mysqli_real_escape_string($conn, $_POST['telepon']);
-    $paket = mysqli_real_escape_string($conn, $_POST['paket']);
-    $tanggal = mysqli_real_escape_string($conn, $_POST['tanggal']);
+    $nama = $_POST['nama'];
+    $telepon = $_POST['telepon'];
+    $paket = $_POST['paket'];
+    $tanggal = $_POST['tanggal'];
     $jumlah = intval($_POST['jumlah']);
-    $status_bayar = mysqli_real_escape_string($conn, $_POST['status_pembayaran']);
-    $status_ci = mysqli_real_escape_string($conn, $_POST['status_checkin']);
+    $status_bayar = $_POST['status_pembayaran'];
+    $status_ci = $_POST['status_checkin'];
 
     // Hitung ulang harga
     $harga_satuan = 0;
@@ -188,17 +193,32 @@ if (isset($_POST['update_booking'])) {
     elseif (strpos($paket, '145.000') !== false) $harga_satuan = 145000;
     $total_harga = $harga_satuan * $jumlah;
 
-    mysqli_query($conn, "UPDATE pemesanan SET nama_lengkap='$nama', telepon='$telepon', paket_wisata='$paket', tanggal_kunjungan='$tanggal', jumlah_peserta=$jumlah, total_harga=$total_harga, status_pembayaran='$status_bayar', status_checkin='$status_ci' WHERE id=$id");
+    $stmt = $pdo->prepare("UPDATE pemesanan SET nama_lengkap=:nama, telepon=:telepon, paket_wisata=:paket, tanggal_kunjungan=:tanggal, jumlah_peserta=:jumlah, total_harga=:total, status_pembayaran=:status_bayar, status_checkin=:status_ci WHERE id=:id");
+    $stmt->execute([
+        ':nama' => $nama,
+        ':telepon' => $telepon,
+        ':paket' => $paket,
+        ':tanggal' => $tanggal,
+        ':jumlah' => $jumlah,
+        ':total' => $total_harga,
+        ':status_bayar' => $status_bayar,
+        ':status_ci' => $status_ci,
+        ':id' => $id
+    ]);
     header("Location: admin.php");
     exit;
 }
 
 // Handle Quick Check-in via QR Scan (AJAX)
 if (isset($_POST['scan_kode'])) {
-    $kode = mysqli_real_escape_string($conn, $_POST['scan_kode']);
-    $cek = mysqli_query($conn, "SELECT * FROM pemesanan WHERE kode_booking = '$kode'");
-    if (mysqli_num_rows($cek) > 0) {
-        mysqli_query($conn, "UPDATE pemesanan SET status_checkin = 'Sudah Check-in', status_pembayaran = 'Lunas (Cash)' WHERE kode_booking = '$kode'");
+    $kode = $_POST['scan_kode'];
+    $stmt = $pdo->prepare("SELECT * FROM pemesanan WHERE kode_booking = :kode");
+    $stmt->execute([':kode' => $kode]);
+    $cek = $stmt->fetch();
+    
+    if ($cek) {
+        $upd = $pdo->prepare("UPDATE pemesanan SET status_checkin = 'Sudah Check-in', status_pembayaran = 'Lunas (Cash)' WHERE kode_booking = :kode");
+        $upd->execute([':kode' => $kode]);
         echo json_encode(["status" => "success", "message" => "Check-in Berhasil untuk Kode: " . $kode]);
     } else {
         echo json_encode(["status" => "error", "message" => "Kode Booking tidak ditemukan!"]);
@@ -210,12 +230,13 @@ if (isset($_POST['scan_kode'])) {
 $edit_data = null;
 if (isset($_GET['edit'])) {
     $edit_id = intval($_GET['edit']);
-    $res_edit = mysqli_query($conn, "SELECT * FROM pemesanan WHERE id = $edit_id");
-    $edit_data = mysqli_fetch_assoc($res_edit);
+    $stmt = $pdo->prepare("SELECT * FROM pemesanan WHERE id = :id");
+    $stmt->execute([':id' => $edit_id]);
+    $edit_data = $stmt->fetch();
 }
 
-$query = "SELECT * FROM pemesanan ORDER BY dibuat_pada DESC";
-$result = mysqli_query($conn, $query);
+$stmt = $pdo->query("SELECT * FROM pemesanan ORDER BY dibuat_pada DESC");
+$result = $stmt->fetchAll();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -524,7 +545,7 @@ $result = mysqli_query($conn, $query);
               </tr>
             </thead>
             <tbody>
-              <?php while ($row = mysqli_fetch_assoc($result)): ?>
+              <?php foreach ($result as $row): ?>
               <tr>
                 <td><strong><?php echo $row['kode_booking']; ?></strong></td>
                 <td><?php echo htmlspecialchars($row['nama_lengkap']); ?><br><small><?php echo $row['telepon']; ?></small></td>
@@ -549,7 +570,7 @@ $result = mysqli_query($conn, $query);
                   </div>
                 </td>
               </tr>
-              <?php endwhile; ?>
+              <?php endforeach; ?>
             </tbody>
           </table>
         </div>
@@ -570,7 +591,7 @@ $result = mysqli_query($conn, $query);
       <div class="card" style="background: #E0F2FE;">
         <h3>Informasi Admin</h3>
         <ul style="font-size: 0.85rem; font-weight: 600; padding-left: 18px; display: grid; gap: 8px;">
-          <li>Semua data booking tersimpan aman di database MySQL.</li>
+          <li>Semua data booking tersimpan aman di Supabase PostgreSQL.</li>
           <li>Scan QR Code akan otomatis mengubah status pengunjung menjadi **Sudah Check-in**.</li>
           <li>Tombol Edit & Hapus berfungsi secara real-time.</li>
         </ul>

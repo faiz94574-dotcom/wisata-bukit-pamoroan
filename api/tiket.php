@@ -1,11 +1,11 @@
 <?php
 include 'koneksi.php';
 
-$kode = isset($_GET['kode']) ? mysqli_real_escape_string($conn, $_GET['kode']) : '';
+$kode = isset($_GET['kode']) ? $_GET['kode'] : '';
 
-$query = "SELECT * FROM pemesanan WHERE kode_booking = '$kode'";
-$result = mysqli_query($conn, $query);
-$data = mysqli_fetch_assoc($result);
+$stmt = $pdo->prepare("SELECT * FROM pemesanan WHERE kode_booking = :kode");
+$stmt->execute([':kode' => $kode]);
+$data = $stmt->fetch();
 
 if (!$data) {
     die("Tiket tidak ditemukan.");
