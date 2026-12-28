@@ -184,6 +184,7 @@ if (isset($_POST['update_booking'])) {
     $jumlah = intval($_POST['jumlah']);
     $status_bayar = $_POST['status_pembayaran'];
     $status_ci = $_POST['status_checkin'];
+    $pesan = $_POST['pesan'] ?? '';
 
     // Hitung ulang harga
     $harga_satuan = 0;
@@ -193,13 +194,14 @@ if (isset($_POST['update_booking'])) {
     elseif (strpos($paket, '145.000') !== false) $harga_satuan = 145000;
     $total_harga = $harga_satuan * $jumlah;
 
-    $stmt = $pdo->prepare("UPDATE pemesanan SET nama_lengkap=:nama, telepon=:telepon, paket_wisata=:paket, tanggal_kunjungan=:tanggal, jumlah_peserta=:jumlah, total_harga=:total, status_pembayaran=:status_bayar, status_checkin=:status_ci WHERE id=:id");
+    $stmt = $pdo->prepare("UPDATE pemesanan SET nama_lengkap=:nama, telepon=:telepon, paket_wisata=:paket, tanggal_kunjungan=:tanggal, jumlah_peserta=:jumlah, pesan=:pesan, total_harga=:total, status_pembayaran=:status_bayar, status_checkin=:status_ci WHERE id=:id");
     $stmt->execute([
         ':nama' => $nama,
         ':telepon' => $telepon,
         ':paket' => $paket,
         ':tanggal' => $tanggal,
         ':jumlah' => $jumlah,
+        ':pesan' => $pesan,
         ':total' => $total_harga,
         ':status_bayar' => $status_bayar,
         ':status_ci' => $status_ci,
@@ -338,7 +340,7 @@ $result = $stmt->fetchAll();
     .field { display: grid; gap: 6px; }
     .field.full { grid-column: 1 / -1; }
     .field label { font-size: 0.8rem; font-weight: 800; }
-    .field input, .field select {
+    .field input, .field select, .field textarea {
       width: 100%;
       padding: 10px;
       border: var(--border-w) solid var(--ink);
@@ -348,7 +350,8 @@ $result = $stmt->fetchAll();
       font-size: 0.85rem;
       box-shadow: 2px 2px 0 var(--ink);
     }
-    .field input:focus, .field select:focus { outline: none; background: #fff; box-shadow: 4px 4px 0 var(--ink); }
+    .field textarea { min-height: 80px; resize: vertical; }
+    .field input:focus, .field select:focus, .field textarea:focus { outline: none; background: #fff; box-shadow: 4px 4px 0 var(--ink); }
 
     /* QR Scanner Section */
     #reader {
@@ -518,6 +521,10 @@ $result = $stmt->fetchAll();
                 <option <?php echo ($edit_data['status_checkin'] == 'Sudah Check-in') ? 'selected' : ''; ?>>Sudah Check-in</option>
               </select>
             </div>
+            <div class="field full">
+              <label>Catatan Tambahan</label>
+              <textarea name="pesan" placeholder="Catatan dari pemesan"><?php echo htmlspecialchars($edit_data['pesan'] ?? ''); ?></textarea>
+            </div>
           </div>
           <div style="margin-top: 16px; display: flex; gap: 10px;">
             <button type="submit" name="update_booking" class="btn btn-green">Simpan Perubahan</button>
@@ -540,6 +547,7 @@ $result = $stmt->fetchAll();
                 <th>Tgl</th>
                 <th>Jml</th>
                 <th>Total</th>
+                <th>Catatan</th>
                 <th>Check-in</th>
                 <th>Aksi</th>
               </tr>
@@ -553,6 +561,13 @@ $result = $stmt->fetchAll();
                 <td><?php echo date('d/m/Y', strtotime($row['tanggal_kunjungan'])); ?></td>
                 <td><?php echo $row['jumlah_peserta']; ?> org</td>
                 <td>Rp <?php echo number_format($row['total_harga'], 0, ',', '.'); ?></td>
+                <td style="max-width: 220px; min-width: 140px; white-space: normal; word-break: break-word;">
+                  <?php if (trim($row['pesan'] ?? '') !== ''): ?>
+                    <?php echo nl2br(htmlspecialchars($row['pesan'])); ?>
+                  <?php else: ?>
+                    <span style="color: #888;">-</span>
+                  <?php endif; ?>
+                </td>
                 <td>
                   <?php if ($row['status_checkin'] == 'Sudah Check-in'): ?>
                     <span class="badge badge-checkin">Sudah</span>
